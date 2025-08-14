@@ -91,6 +91,7 @@
             transition: all 0.3s ease;
             border: none;
             font-size: 1rem;
+            position: relative;
         }
 
         .btn-primary {
@@ -125,6 +126,25 @@
             display: none;
         }
 
+        .btn-spinner {
+            display: none;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .btn-text {
+            transition: opacity 0.3s;
+        }
+
+        .btn-loading .btn-text {
+            opacity: 0;
+        }
+
+        .btn-loading .btn-spinner {
+            display: inline-block;
+        }
+
         @media (max-width: 576px) {
             .login-container {
                 padding: 30px 20px;
@@ -141,8 +161,8 @@
 
         <form id="loginForm">
             <div class="form-group">
-                <label for="email">Email or Phone Number</label>
-                <input type="text" id="email" class="form-control" placeholder="Enter your email or phone" required>
+                <label for="email">Email Address</label>
+                <input type="email" id="email" class="form-control" placeholder="Enter your email" required>
                 <div class="error-message" id="emailError"></div>
             </div>
 
@@ -157,10 +177,8 @@
             </div>
 
             <button type="submit" class="btn btn-primary" id="loginBtn">
-                <span id="btnText">Login</span>
-                <span id="btnSpinner" style="display:none;">
-                    <i class="fas fa-spinner fa-spin"></i> Processing...
-                </span>
+                <span class="btn-text">Login</span>
+                <span class="btn-spinner"><i class="fas fa-spinner fa-spin"></i></span>
             </button>
 
             <div class="form-footer">
@@ -173,36 +191,34 @@
         document.getElementById('loginForm').addEventListener('submit', async function(e) {
             e.preventDefault();
             
-            // Get form values
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
-            
-            // Simple validation
-            let isValid = true;
-            
+            // Get form elements
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const loginBtn = document.getElementById('loginBtn');
+            const emailError = document.getElementById('emailError');
+            const passwordError = document.getElementById('passwordError');
+
+            // Reset errors
+            emailError.style.display = 'none';
+            passwordError.style.display = 'none';
+
+            // Validate inputs
             if (!email) {
-                document.getElementById('emailError').textContent = 'Email or phone number is required';
-                document.getElementById('emailError').style.display = 'block';
-                isValid = false;
-            } else {
-                document.getElementById('emailError').style.display = 'none';
+                emailError.textContent = 'Email is required';
+                emailError.style.display = 'block';
+                return;
             }
-            
+
             if (!password) {
-                document.getElementById('passwordError').textContent = 'Password is required';
-                document.getElementById('passwordError').style.display = 'block';
-                isValid = false;
-            } else {
-                document.getElementById('passwordError').style.display = 'none';
+                passwordError.textContent = 'Password is required';
+                passwordError.style.display = 'block';
+                return;
             }
-            
-            if (!isValid) return;
-            
+
             // Show loading state
-            document.getElementById('btnText').style.display = 'none';
-            document.getElementById('btnSpinner').style.display = 'inline';
-            document.getElementById('loginBtn').disabled = true;
-            
+            loginBtn.classList.add('btn-loading');
+            loginBtn.disabled = true;
+
             try {
                 const response = await fetch('/api/auth/login', {
                     method: 'POST',
@@ -214,25 +230,32 @@
                         password: password
                     })
                 });
-                
-                const data = await response.json();
-                
-                if (response.ok) {
-                    // Login successful - store session and redirect
-                    localStorage.setItem('supabase_session', JSON.stringify(data.session));
-                    window.location.href = 'dashboard.html';
-                } else {
-                    // Show error message from API
-                    alert(data.message || 'Login failed. Please check your credentials.');
+
+                // Handle HTTP errors
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
                 }
+
+                const { session } = await response.json();
+                
+                // Store session and redirect
+                localStorage.setItem('supabase_session', JSON.stringify(session));
+                window.location.href = 'dashboard.html';
+
             } catch (error) {
                 console.error('Login error:', error);
-                alert('An error occurred during login. Please try again.');
+                passwordError.textContent = error.message || 'Login failed. Please try again.';
+                passwordError.style.display = 'block';
+                
+                // For debugging - remove in production
+                if (error.message.includes('Failed to fetch')) {
+                    passwordError.textContent += ' (Server unavailable)';
+                }
             } finally {
                 // Reset button state
-                document.getElementById('btnText').style.display = 'inline';
-                document.getElementById('btnSpinner').style.display = 'none';
-                document.getElementById('loginBtn').disabled = false;
+                loginBtn.classList.remove('btn-loading');
+                loginBtn.disabled = false;
             }
         });
 

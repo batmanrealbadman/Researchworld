@@ -1,45 +1,42 @@
-import { supabase } from '../../../lib/supabase';
+// api/auth/login.js
+const { supabase } = require('client/lib/supabase');
 
-export default async function handler(req, res) {
+module.exports = async (req, res) => {
+  // 1. Only allow POST requests
   if (req.method !== 'POST') {
-    return res.status(405).json({ message: 'Method not allowed' });
+    return res.status(404).end(); // Explicit 404 for wrong methods
   }
 
   try {
+    // 2. Get credentials from request
     const { identifier, password } = req.body;
-
-    // Check if identifier is email or phone
-    const isEmail = identifier.includes('@');
     
-    let authResponse;
-    if (isEmail) {
-      authResponse = await supabase.auth.signInWithPassword({
-        email: identifier,
-        password: password
-      });
-    } else {
-      // If you want phone login, you'll need to implement that separately
+    // 3. Validate input
+    if (!identifier || !password) {
       return res.status(400).json({ 
-        message: 'Phone login not yet implemented. Please use email.' 
+        error: 'Both email and password are required' 
       });
     }
 
-    if (authResponse.error) {
-      return res.status(400).json({ 
-        message: authResponse.error.message || 'Login failed' 
-      });
-    }
+    // 4. Authenticate with Supabase
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: identifier,
+      password: password
+    });
 
+    if (error) throw error;
+
+    // 5. Return success response
     return res.status(200).json({
-      message: 'Login successful',
-      user: authResponse.data.user,
-      session: authResponse.data.session
+      user: data.user,
+      session: data.session
     });
 
   } catch (error) {
-    console.error('Login error:', error);
-    return res.status(500).json({ 
-      message: 'Internal server error' 
+    // 6. Handle errors
+    console.error('Login error:', error.message);
+    return res.status(401).json({ 
+      error: 'Invalid email or password' 
     });
   }
-}
+};
